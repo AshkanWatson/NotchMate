@@ -6,7 +6,7 @@ Three GitHub Actions workflows. They build on `macos-15` with the latest stable 
 |---|---|---|
 | [`ci.yml`](.github/workflows/ci.yml) | Pull requests; pushes to `main` and `release/**`; by hand; from `release.yml` | Checks and packages the app |
 | [`release.yml`](.github/workflows/release.yml) | Tags like `v1.2.0`; by hand for an existing tag | Publishes a GitHub release |
-| [`screenshots.yml`](.github/workflows/screenshots.yml) | By hand; pushes to `main` and `release/**` with `[screenshots]` in the latest commit message | Refreshes the README screenshots |
+| [`screenshots.yml`](.github/workflows/screenshots.yml) | By hand; pushes to `release/**` with `[screenshots]` in the latest commit message | Refreshes the README screenshots |
 
 ## CI
 
@@ -85,4 +85,23 @@ tag such as `v1.2.0-rc.1`.
 GitHub's Macs have no notch, so these show the virtual notch. A picture of a physical notch can't be made with a
 screenshot at all, because macOS captures the pixels behind it; it would take a photo.
 
-The commit is made with the workflow's own token, so it doesn't start another CI run.
+The commit is made with the workflow's own token, so it doesn't start another CI run. On `main`, which only accepts
+pull requests, the images are uploaded as the `screenshots` artifact instead; refresh them on a branch before merging.
+
+## Repository rulesets
+
+[`.github/rulesets/`](.github/rulesets) holds the recommended rulesets. GitHub doesn't apply these files by itself:
+import each one under **Settings → Rules → Rulesets → New ruleset → Import a ruleset**.
+
+| Ruleset | Applies to | Rules | Bypass |
+|---|---|---|---|
+| [`main`](.github/rulesets/main.json) | Default branch | Changes only through pull requests (no approval needed, open review threads must be resolved); CI jobs `Lint`, `Debug build & tests` and `Release build & DMG` must pass; no force pushes or deletion | Nobody |
+| [`release branches`](.github/rulesets/release-branches.json) | `release/**` | No force pushes or deletion. Direct pushes are allowed, and run CI | Nobody |
+| [`version tags`](.github/rulesets/version-tags.json) | `v*` tags | Only admins can create, move or delete release tags | Repository admins |
+
+- The required checks are tied to GitHub Actions (app ID 15368), so another app can't satisfy them by reporting a
+  status with the same name. If you rename a CI job, update `main.json` and the ruleset with it.
+- No approval is required because a solo maintainer can't approve their own pull request. Raise
+  `required_approving_review_count` when there are other maintainers.
+- Branches don't need to be up to date with `main` before merging (`strict_required_status_checks_policy`). Turn it on
+  if merges start to conflict.

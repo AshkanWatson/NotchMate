@@ -1,11 +1,13 @@
 name: Screenshots
 
 # Refreshes Documentation/Screenshots from the running app and commits the result.
-# Run it by hand, or push a commit whose message contains "[screenshots]".
+# Run it by hand, or push a commit whose message contains "[screenshots]" to a release/** branch.
+# main only accepts pull requests (.github/rulesets/main.json), so on main the images are
+# uploaded as an artifact instead of committed.
 on:
   workflow_dispatch:
   push:
-    branches: [main, "release/**"]
+    branches: ["release/**"]
 
 permissions:
   contents: read
@@ -53,9 +55,18 @@ jobs:
         if: always()
         run: python3 scripts/report-tests.py build/Screenshots.xcresult
 
+      - name: Export screenshots
+        run: python3 scripts/export-screenshots.py build/Screenshots.xcresult Documentation/Screenshots
+
+      - name: Upload screenshots
+        uses: actions/upload-artifact@v6
+        with:
+          name: screenshots
+          path: Documentation/Screenshots
+
       - name: Commit screenshots
+        if: github.ref_name != github.event.repository.default_branch
         run: |
-          python3 scripts/export-screenshots.py build/Screenshots.xcresult Documentation/Screenshots
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add Documentation/Screenshots

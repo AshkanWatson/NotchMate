@@ -1,6 +1,6 @@
 # Releasing
 
-Pushing a version tag publishes a release. [CI_CD.md](CI_CD.md) explains what the workflow does.
+Pushing a version tag publishes a release. With the [version tags ruleset](CI_CD.md#repository-rulesets), only repository admins can push one. [CI_CD.md](CI_CD.md) explains what the workflow does.
 
 ## Choose a version
 
