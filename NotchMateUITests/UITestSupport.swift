@@ -62,7 +62,7 @@ extension XCTestCase {
 
     /// Captures the screen and attaches two images to the test result: the full screen
     /// (`<name>-fullscreen`) and, cropped around `region`, `readme-<name>`.
-    /// CI exports the `readme-` attachments into `docs/screenshots` (see `scripts/export-screenshots.py`).
+    /// CI exports the `readme-` attachments into `Documentation/Screenshots` (see `scripts/export-screenshots.py`).
     @MainActor
     func captureScreenshot(named name: String, around region: CGRect?, margin: CGSize = CGSize(width: 60, height: 40)) {
         let screenshot = XCUIScreen.main.screenshot()

@@ -13,7 +13,9 @@ cd "$(dirname "$0")/.."
 VERSION="${1:-}"
 DERIVED_DATA="build/DerivedData"
 
-settings=()
+# xcodebuild's "build" action otherwise adds the get-task-allow debugging entitlement,
+# which Apple's notary service rejects.
+settings=("CODE_SIGN_INJECT_BASE_ENTITLEMENTS=NO")
 if [[ -n "$VERSION" ]]; then
   settings+=("MARKETING_VERSION=$VERSION" "CURRENT_PROJECT_VERSION=${BUILD_NUMBER:-1}")
 fi
@@ -32,11 +34,11 @@ xcodebuild \
   -configuration Release \
   -destination 'generic/platform=macOS' \
   -derivedDataPath "$DERIVED_DATA" \
-  ${settings[@]+"${settings[@]}"} \
+  "${settings[@]}" \
   build
 
 rm -rf build/NotchMate.app
-cp -R "$DERIVED_DATA/Build/Products/Release/NotchMate.app" build/NotchMate.app
+ditto "$DERIVED_DATA/Build/Products/Release/NotchMate.app" build/NotchMate.app
 codesign --verify --deep --strict build/NotchMate.app
 echo "Built build/NotchMate.app ($(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' build/NotchMate.app/Contents/Info.plist))"
 lipo -archs build/NotchMate.app/Contents/MacOS/NotchMate

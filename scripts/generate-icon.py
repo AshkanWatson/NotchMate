@@ -14,7 +14,7 @@ from PIL import Image, ImageDraw, ImageFilter
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 ICONSET = os.path.join(ROOT, "NotchMate", "Assets.xcassets", "AppIcon.appiconset")
-DOCS = os.path.join(ROOT, "docs")
+DOCS = os.path.join(ROOT, "Documentation")
 SS = 4  # supersampling factor
 S = 1024 * SS
 

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Copies the README screenshots attached by ScreenshotUITests out of a result bundle.
 
-Usage: python3 scripts/export-screenshots.py build/UITests.xcresult docs/screenshots
+Usage: python3 scripts/export-screenshots.py build/Screenshots.xcresult Documentation/Screenshots
 Requires Xcode 16+ (`xcrun xcresulttool export attachments`).
 """
 import json
@@ -27,7 +27,7 @@ def main(result_bundle, destination):
             name = attachment.get("suggestedHumanReadableName", "")
             if not name.startswith("readme-"):
                 continue
-            # e.g. "readme-01-compact_0_1A2B….png" -> "01-compact.png"
+            # e.g. "readme-compact_0_1A2B….png" -> "compact.png"
             base = name[len("readme-"):].split("_")[0]
             base = os.path.splitext(base)[0]
             shutil.copyfile(os.path.join(work, attachment["exportedFileName"]), os.path.join(destination, base + ".png"))

@@ -1,7 +1,7 @@
 import XCTest
 
 /// Captures the README screenshots from the running app.
-/// Extract them with `python3 scripts/export-screenshots.py <result bundle> docs/screenshots`.
+/// Extract them with `python3 scripts/export-screenshots.py <result bundle> Documentation/Screenshots`.
 final class ScreenshotUITests: XCTestCase {
     override func setUpWithError() throws {
         continueAfterFailure = false
@@ -14,12 +14,12 @@ final class ScreenshotUITests: XCTestCase {
         XCTAssertTrue(compact.waitForExistence(timeout: 10))
         sleep(1)
         let context = compact.frame.insetBy(dx: -260, dy: 0)
-        captureScreenshot(named: "01-compact", around: context, margin: CGSize(width: 0, height: 50))
+        captureScreenshot(named: "compact", around: context, margin: CGSize(width: 0, height: 50))
 
         let expanded = hoverNotch(in: app)
         sleep(2) // let the spring settle
-        captureScreenshot(named: "02-expanded", around: expanded.frame.insetBy(dx: -140, dy: 0), margin: CGSize(width: 0, height: 50))
-        captureScreenshot(named: "03-main-interface", around: expanded.frame, margin: CGSize(width: 24, height: 24))
+        captureScreenshot(named: "notch-interaction", around: expanded.frame.insetBy(dx: -140, dy: 0), margin: CGSize(width: 0, height: 50))
+        captureScreenshot(named: "main-interface", around: expanded.frame, margin: CGSize(width: 24, height: 24))
 
         moveAway(from: expanded)
         XCTAssertTrue(expanded.waitUntilGone(5))
@@ -31,7 +31,7 @@ final class ScreenshotUITests: XCTestCase {
         let expanded = app.element(NotchID.expanded)
         XCTAssertTrue(expanded.waitForExistence(timeout: 10))
         sleep(2)
-        captureScreenshot(named: "05-system-appearance", around: expanded.frame, margin: CGSize(width: 24, height: 24))
+        captureScreenshot(named: "system-appearance", around: expanded.frame, margin: CGSize(width: 24, height: 24))
     }
 
     @MainActor
@@ -42,6 +42,6 @@ final class ScreenshotUITests: XCTestCase {
         XCTAssertTrue(fallback.waitForExistence(timeout: 10))
         sleep(1)
         let frame = window.exists ? window.frame : fallback.frame
-        captureScreenshot(named: "04-settings", around: frame, margin: CGSize(width: 20, height: 20))
+        captureScreenshot(named: "settings", around: frame, margin: CGSize(width: 20, height: 20))
     }
 }

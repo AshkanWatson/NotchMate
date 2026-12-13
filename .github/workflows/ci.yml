@@ -2,38 +2,37 @@ name: CI
 
 on:
   push:
-    branches: ["**"]
+    branches: [main, "release/**"]
   pull_request:
   workflow_dispatch:
-  # The release workflow runs the full suite through this entry point first.
+  # The release workflow runs the full suite on the tag through this entry point first.
   workflow_call:
+    inputs:
+      ref:
+        description: Git ref to check; defaults to the ref that triggered the workflow
+        type: string
+        default: ""
 
 permissions:
-  contents: write # only used to commit refreshed README screenshots (see last step)
+  contents: read
 
 concurrency:
-  group: ci-${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: ${{ github.event_name != 'workflow_call' }}
+  group: ci-${{ github.workflow }}-${{ inputs.ref || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+defaults:
+  run:
+    shell: bash # enables pipefail
 
 jobs:
-  test:
-    name: Lint, test & package
+  lint:
+    name: Lint
     runs-on: macos-15
-    timeout-minutes: 60
-    env:
-      DERIVED_DATA: build/DerivedData-tests
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v5
-
-      - uses: maxim-lobanov/setup-xcode@v1
         with:
-          xcode-version: latest-stable
-
-      - name: Toolchain
-        run: |
-          xcodebuild -version
-          swift --version
-          system_profiler SPDisplaysDataType | sed -n '/Displays:/,$p' || true
+          ref: ${{ inputs.ref }}
 
       - name: SwiftLint
         run: |
@@ -41,10 +40,33 @@ jobs:
           swiftlint version
           swiftlint lint --strict --reporter github-actions-logging
 
+  test:
+    name: Debug build & tests
+    runs-on: macos-15
+    timeout-minutes: 45
+    env:
+      DERIVED_DATA: build/DerivedData-tests
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ inputs.ref }}
+
+      - uses: maxim-lobanov/setup-xcode@ed7a3b1fda3918c0306d1b724322adc0b8cc0a90 # v1.7.0
+        with:
+          xcode-version: latest-stable
+
+      - name: Toolchain
+        run: |
+          xcodebuild -version
+          swift --version
+
+      - name: Resolve Swift packages
+        run: xcodebuild -resolvePackageDependencies -project NotchMate.xcodeproj -scheme NotchMate -derivedDataPath "$DERIVED_DATA"
+
       - name: NotchMateKit unit tests
         run: swift test --package-path Packages/NotchMateKit
 
-      - name: Build app and tests (warnings are errors)
+      - name: Debug build (warnings are errors)
         run: |
           xcodebuild -project NotchMate.xcodeproj -scheme NotchMate -destination 'platform=macOS' \
             -derivedDataPath "$DERIVED_DATA" NOTCHMATE_STRICT_WARNINGS=YES \
@@ -62,46 +84,55 @@ jobs:
             -derivedDataPath "$DERIVED_DATA" -resultBundlePath build/UITests.xcresult \
             test-without-building -only-testing:NotchMateUITests
 
-      - name: Export README screenshots
-        run: python3 scripts/export-screenshots.py build/UITests.xcresult build/screenshots
+      - name: Report test results
+        if: always()
+        run: python3 scripts/report-tests.py build/UnitTests.xcresult build/UITests.xcresult
 
       - name: Upload test results
         if: always()
         uses: actions/upload-artifact@v6
         with:
           name: test-results
-          path: |
-            build/*.xcresult
-            build/screenshots
+          path: build/*.xcresult
           if-no-files-found: ignore
 
-      - name: Release build
-        run: scripts/build-release.sh
+  # Uses the same scripts as the release workflow, so packaging problems show up before a tag is pushed.
+  package:
+    name: Release build & DMG
+    runs-on: macos-15
+    timeout-minutes: 30
+    env:
+      VERSION: 0.0.${{ github.run_number }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ inputs.ref }}
 
-      - name: Create and verify DMG
+      - uses: maxim-lobanov/setup-xcode@ed7a3b1fda3918c0306d1b724322adc0b8cc0a90 # v1.7.0
+        with:
+          xcode-version: latest-stable
+
+      - name: Release build (universal)
+        run: scripts/build-release.sh "$VERSION"
+
+      - name: Create DMG
+        run: scripts/make-dmg.sh build/NotchMate.app "$VERSION"
+
+      - name: Verify DMG and launch the app from it
+        env:
+          EXPECT_SIGNING: adhoc
         run: |
-          scripts/make-dmg.sh build/NotchMate.app ci-${GITHUB_SHA::7}
-          scripts/verify-dmg.sh dist/NotchMate-ci-${GITHUB_SHA::7}.dmg
+          scripts/verify-dmg.sh --launch "dist/NotchMate-$VERSION.dmg" "$VERSION" 2>&1 | tee build/verify.log
+          tail -1 build/verify.log >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Report packaging errors
+        if: failure()
+        run: |
+          [[ -f build/verify.log ]] || exit 0
+          sed -n 's/^error: /::error title=DMG verification::/p' build/verify.log
 
       - name: Upload DMG
         uses: actions/upload-artifact@v6
         with:
           name: NotchMate-dmg
-          path: dist/*.dmg
-
-      # Push a commit containing "[screenshots]" to refresh docs/screenshots from this run.
-      - name: Commit refreshed screenshots
-        if: github.event_name == 'push' && !startsWith(github.ref, 'refs/tags/') && contains(github.event.head_commit.message, '[screenshots]')
-        run: |
-          mkdir -p docs/screenshots
-          cp build/screenshots/*.png docs/screenshots/
-          ls -la docs/screenshots
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add docs/screenshots
-          if git diff --cached --quiet; then
-            echo "Screenshots unchanged"
-          else
-            git commit -m "docs: refresh README screenshots from CI run ${GITHUB_RUN_ID}"
-            git push origin "HEAD:${GITHUB_REF_NAME}"
-          fi
+          path: dist/*
