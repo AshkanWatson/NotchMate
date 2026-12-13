@@ -1,7 +1,7 @@
 import XCTest
 
 /// Captures the README screenshots from the running app.
-/// Run with `TEST_RUNNER_NOTCHMATE_SCREENSHOT_DIR=<dir>` to also write cropped PNGs.
+/// Extract them with `python3 scripts/export-screenshots.py <result bundle> docs/screenshots`.
 final class ScreenshotUITests: XCTestCase {
     override func setUpWithError() throws {
         continueAfterFailure = false
@@ -36,7 +36,7 @@ final class ScreenshotUITests: XCTestCase {
 
     @MainActor
     func testCaptureSettings() {
-        let app = XCUIApplication.launchNotchMate(["--open-settings"])
+        let app = XCUIApplication.launchNotchMate(["--open-settings"], fastDelays: false)
         let window = app.windows.matching(identifier: NotchID.settingsWindow).firstMatch
         let fallback = app.element(NotchID.settingsWindow)
         XCTAssertTrue(fallback.waitForExistence(timeout: 10))
